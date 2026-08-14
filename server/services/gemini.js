@@ -44,7 +44,7 @@ export async function extractApplicationDocuments(files) {
   if (!files?.length) return { extractedFields: {}, warnings: ['No documents were uploaded.'] };
   const parts = [{ text: 'Read these admissions documents. Return JSON only with keys: extractedFields (object containing only clearly visible applicant facts), documentTypes (array), warnings (array). Do not infer missing values.' }];
   for (const file of files) {
-    const data = await fs.readFile(file.path);
+    const data = file.buffer || await fs.readFile(file.path);
     parts.push({ inlineData: { mimeType: file.mimetype, data: data.toString('base64') } });
   }
   const raw = await generate({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } });

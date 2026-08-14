@@ -8,14 +8,17 @@ import { extractApplicationDocuments } from '../services/gemini.js';
 
 const router = Router();
 const uploadDirectory = path.resolve(process.env.UPLOADS_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'uploads'));
-fs.mkdirSync(uploadDirectory, { recursive: true });
+const useBlobStorage = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+const useMemoryUploads = Boolean(process.env.VERCEL || useBlobStorage);
+let blobClient = null;
+if (!useMemoryUploads) fs.mkdirSync(uploadDirectory, { recursive: true });
 const allowedTypes = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
-const storage = multer.diskStorage({
+const diskStorage = multer.diskStorage({
   destination: uploadDirectory,
   filename: (_req, file, callback) => callback(null, `${Date.now()}-${Math.random().toString(36).slice(2)}${path.extname(file.originalname).toLowerCase()}`)
 });
 const upload = multer({
-  storage,
+  storage: useMemoryUploads ? multer.memoryStorage() : diskStorage,
   limits: { files: 6, fileSize: 8 * 1024 * 1024 },
   fileFilter: (_req, file, callback) => {
     if (!allowedTypes.has(file.mimetype)) return callback(new Error('Only PDF, JPG, PNG, and WEBP documents are accepted.'));
@@ -25,6 +28,21 @@ const upload = multer({
 
 function validDraft(application, token) {
   return Boolean(application && token && application.accessToken === token);
+}
+
+async function persistDocument(file) {
+  const documentId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  if (useBlobStorage) {
+    if (!blobClient) blobClient = await import('@vercel/blob');
+    const extension = path.extname(file.originalname).toLowerCase();
+    const blob = await blobClient.put(`applications/${documentId}${extension}`, file.buffer, {
+      access: 'private',
+      contentType: file.mimetype
+    });
+    return { id: documentId, originalName: file.originalname, storedName: blob.pathname, url: blob.url, mimeType: file.mimetype, size: file.size, uploadedAt: new Date().toISOString() };
+  }
+
+  return { id: documentId, originalName: file.originalname, storedName: file.filename || documentId, mimeType: file.mimetype, size: file.size, uploadedAt: new Date().toISOString() };
 }
 
 router.post('/draft', async (req, res) => {
@@ -73,7 +91,7 @@ router.post('/', upload.array('documents', 6), async (req, res) => {
     try { extraction = await extractApplicationDocuments(files); }
     catch (error) { extraction.warnings = ['Documents were saved, but automatic extraction needs staff review.']; console.error('[POST /api/applications] document extraction:', error.message); }
 
-    const documents = files.map((file) => ({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, originalName: file.originalname, storedName: file.filename, mimeType: file.mimetype, size: file.size, uploadedAt: new Date().toISOString() }));
+    const documents = await Promise.all(files.map((file) => persistDocument(file)));
     application = await updateApplication(application.id, {
       name: name.trim(),
       phone: phone.trim(),
