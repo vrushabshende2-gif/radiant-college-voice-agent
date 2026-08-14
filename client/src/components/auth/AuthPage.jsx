@@ -1,0 +1,32 @@
+import { useState } from 'react';
+
+const storageKey = 'pallotti-demo-accounts';
+const defaultAccounts = [
+  { name: 'Student Demo', email: 'student@example.com', password: 'Password123', role: 'user' },
+  { name: 'Staff Demo', email: 'staff@pallottiengineeringcollege.edu.in', password: 'Password123', role: 'staff' },
+  { name: 'Admin Demo', email: 'admin@pallottiengineeringcollege.edu.in', password: 'Password123', role: 'admin' },
+];
+const roles = {
+  user: { label: 'Student / User', short: 'U', title: 'Your next step,\nintelligently guided.', description: 'Access your admission journey, documents, and personalised guidance from Aanya, your AI campus assistant.', status: 'Personal learning space', feature: 'Application progress', colour: 'blue' },
+  staff: { label: 'Staff', short: 'S', title: 'One smart view\nfor every student.', description: 'Coordinate conversations, review applications, and keep each student journey moving with AI-assisted context.', status: 'Admissions workspace', feature: 'Student intelligence', colour: 'teal' },
+  admin: { label: 'Admin', short: 'A', title: 'Clarity across\nthe whole campus.', description: 'Manage teams, system access, and admission intelligence from your secure administrative control centre.', status: 'Protected control centre', feature: 'System oversight', colour: 'lime' },
+};
+function getAccounts() {
+  try { const saved = JSON.parse(localStorage.getItem(storageKey) || 'null'); if (Array.isArray(saved)) return saved; } catch { /* local storage unavailable */ }
+  localStorage.setItem(storageKey, JSON.stringify(defaultAccounts)); return defaultAccounts;
+}
+export default function AuthPage() {
+  const [role, setRole] = useState('user'); const [showPassword, setShowPassword] = useState(false); const [message, setMessage] = useState(''); const [error, setError] = useState('');
+  const signup = window.location.pathname.startsWith('/signup'); const current = roles[role];
+  function submit(event) {
+    event.preventDefault(); setError(''); setMessage(''); const data = new FormData(event.currentTarget); const email = String(data.get('email') || '').trim().toLowerCase(); const password = String(data.get('password') || ''); const saved = getAccounts();
+    if (signup) {
+      if (saved.some((account) => account.email === email)) return setError('An account already exists for this email. Please sign in instead.');
+      const account = { name: String(data.get('name') || '').trim(), email, password, role }; localStorage.setItem(storageKey, JSON.stringify([...saved, account])); localStorage.setItem('pallotti-auth-session', JSON.stringify(account)); setMessage('Account created. Opening your secure space…');
+    } else {
+      const account = saved.find((item) => item.email === email && item.password === password && item.role === role); if (!account) return setError(`Those ${current.label.toLowerCase()} credentials do not match. Check your role, email, and password.`); localStorage.setItem('pallotti-auth-session', JSON.stringify(account)); setMessage('Signed in successfully. Opening your secure space…');
+    }
+    window.setTimeout(() => { window.location.href = role === 'user' ? '/apply' : '/console'; }, 700);
+  }
+  return <main className={`auth-page role-${current.colour}`}><div className="auth-grid" aria-hidden="true" /><section className="auth-story"><a className="auth-brand" href="/" aria-label="St. Vincent Pallotti College home"><span className="crest"><i /><i /><i /></span><span>St. Vincent Pallotti<br /><b>College of Engg &amp; Tech.</b></span></a><div className="auth-story-copy"><p className="auth-eyebrow"><span /> AI-enabled campus access</p><h1>{current.title.split('\n').map((line, i) => <span key={line}>{line}{i === 0 && <br />}</span>)}</h1><p>{current.description}</p></div><div className="auth-orbit" aria-hidden="true"><i /><i /><i /><div className="auth-orbit-core"><b>{current.short}</b><small>verified</small></div><span className="orbit-tag orbit-tag-top">AI secure</span><span className="orbit-tag orbit-tag-bottom"><em /> live access</span></div><div className="auth-story-footer"><span className="auth-spark">✦</span><p><b>{current.feature}</b><br />Built around the people behind every decision.</p></div></section><section className="auth-panel"><a className="auth-mobile-brand" href="/">← Back to website</a><div className="auth-panel-inner"><div className="auth-heading"><p>{signup ? 'Create your access' : 'Welcome back'}</p><h2>{signup ? 'Join the intelligent campus.' : 'Sign in to your space.'}</h2></div><div className="role-picker" aria-label="Choose account type">{Object.entries(roles).map(([key, item]) => <button key={key} type="button" className={role === key ? 'active' : ''} onClick={() => { setRole(key); setMessage(''); setError(''); }}><span className="role-icon">{item.short}</span>{item.label}</button>)}</div><div className="auth-security"><span className="security-dot" /> {current.status}<b>⌁</b></div><form className="auth-form" onSubmit={submit}>{signup && <label>Full name<input name="name" required placeholder="Enter your full name" autoComplete="name" /></label>}<label>{role === 'user' ? 'Email address' : 'Institutional email'}<input name="email" required type="email" placeholder={role === 'user' ? 'you@example.com' : 'name@pallottiengineeringcollege.edu.in'} autoComplete="email" /></label><label>Password<div className="password-field"><input name="password" required type={showPassword ? 'text' : 'password'} placeholder="Enter your password" autoComplete={signup ? 'new-password' : 'current-password'} /><button type="button" onClick={() => setShowPassword(!showPassword)}>{showPassword ? 'Hide' : 'Show'}</button></div></label>{!signup && <div className="auth-options"><label className="remember"><input type="checkbox" /> Remember me</label><a href="#recover">Forgot password?</a></div>}<button className="auth-submit" type="submit">{signup ? 'Create secure account' : `Continue as ${current.label}`} <span>→</span></button></form>{message && <p className="auth-message" role="status">{message}</p>}{error && <p className="auth-error" role="alert">{error}</p>}<p className="auth-switch">{signup ? 'Already have an account?' : 'New to Pallotti?'} <a href={signup ? '/login' : '/signup'}>{signup ? 'Sign in' : 'Create an account'} <span>→</span></a></p><p className="auth-privacy">This local demo stores its accounts only in your browser. By continuing, you agree to the college’s <a href="#privacy">Privacy Policy</a>.</p></div></section></main>;
+}

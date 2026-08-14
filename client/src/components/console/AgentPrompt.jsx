@@ -1,0 +1,2 @@
+import { PROMPT_TEXT } from '../../lib.js'; import { PageHeading } from './CallHistory.jsx';
+export default function AgentPrompt() { return <div className="console-page"><PageHeading eyebrow="Agent" title="Prompt" description="The read-only instruction set that guides every conversation."/><section className="console-card prompt-card"><div><span>System prompt</span><small>Version 1.0 · Active</small></div><pre>{PROMPT_TEXT}</pre></section></div>; }

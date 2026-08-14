@@ -1,0 +1,12 @@
+import { Fragment, useState } from 'react';
+import { usePolling } from '../../hooks/usePolling.js';
+import { date } from '../../lib.js';
+import EmptyState from './EmptyState.jsx';
+import { PageHeading } from './CallHistory.jsx';
+import '../../styles/applications-console.css';
+
+export default function Applications() {
+  const { data: applications, loading, error } = usePolling('/api/applications');
+  const [selected, setSelected] = useState(null);
+  return <div className="console-page"><PageHeading eyebrow="Admissions" title="Applications" description="Document intake and review status from web and telephone conversations." />{error ? <p className="console-error">{error}</p> : null}{!loading && !applications.length ? <div className="console-card"><EmptyState title="No applications yet" text="Completed secure application forms will appear here for admissions review." icon="□" /></div> : <div className="console-card table-card"><table><thead><tr><th>Applicant</th><th>Programme</th><th>Source</th><th>Documents</th><th>Status</th><th>Updated</th></tr></thead><tbody>{applications.map((application) => <Fragment key={application.id}><tr tabIndex="0" onClick={() => setSelected(selected?.id === application.id ? null : application)}><td><b>{application.name || 'Not provided'}</b><br />{application.email || application.phone}</td><td>{application.courseInterest || 'Not selected'}</td><td>{application.source || 'website'}</td><td>{application.documents?.length || 0}</td><td><span className={`badge ${application.status === 'submitted' ? 'completed' : ''}`}>{application.status}</span></td><td>{date(application.updatedAt)}</td></tr>{selected?.id === application.id ? <tr className="transcript-row"><td colSpan="6"><b>Application review</b><div className="application-review"><p><span>Phone</span>{application.phone || 'Not provided'}</p><p><span>Documents</span>{application.documents?.length ? application.documents.map((document) => document.originalName).join(', ') : 'No documents uploaded'}</p><p><span>Automated extraction</span>{Object.keys(application.extractedFields || {}).length ? Object.entries(application.extractedFields).map(([key, value]) => `${key}: ${value}`).join(' · ') : 'No fields extracted yet'}</p>{application.extractionWarnings?.length ? <p><span>Review note</span>{application.extractionWarnings.join(' ')}</p> : null}</div></td></tr> : null}</Fragment>)}</tbody></table></div>}</div>;
+}

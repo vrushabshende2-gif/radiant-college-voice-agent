@@ -1,0 +1,11 @@
+{
+  "name": "radiant-college-voice-agent",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "start": "npm --prefix server start",
+    "build": "npm --prefix client run build",
+    "start:prod": "npm run build && npm --prefix server start"
+  },
+  "devDependencies": { "concurrently": "^9.1.2" }
+}

@@ -1,0 +1,1 @@
+export default function EmptyState({ title = 'No calls yet', text = 'Calls will appear here once your agent starts talking.', icon = '⌁' }) { return <div className="empty-state"><span>{icon}</span><b>{title}</b><p>{text}</p></div>; }
