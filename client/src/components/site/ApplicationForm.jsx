@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { PROGRAMS, api } from '../../lib.js';
+import { PROGRAMS, api, apiUrl } from '../../lib.js';
 
 const emptyForm = { name: '', phone: '', email: '', courseInterest: '', consent: false };
 
@@ -44,7 +44,7 @@ export default function ApplicationForm() {
       if (draft.id) payload.append('draftId', draft.id);
       if (draft.token) payload.append('token', draft.token);
       files.forEach((file) => payload.append('documents', file));
-      const response = await fetch('/api/applications', { method: 'POST', body: payload });
+      const response = await fetch(apiUrl('/api/applications'), { method: 'POST', body: payload });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'Application could not be submitted.');
       setApplication(result.application);
