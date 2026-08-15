@@ -37,7 +37,7 @@ app.use((_req, res, next) => {
 });
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+    if (!origin || allowedOrigins.has(origin) || origin.endsWith('.vercel.app')) return callback(null, true);
     return callback(new Error('Origin is not allowed by CORS.'));
   }
 }));
