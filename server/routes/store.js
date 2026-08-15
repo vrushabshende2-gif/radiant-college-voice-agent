@@ -11,6 +11,7 @@ let database = null;
 let sqliteModule = null;
 let postgres = null;
 let postgresReady = false;
+const memoryStore = {};
 
 function storeName(name) {
   if (!validStoreName.test(name || '')) throw new Error('Invalid data store name.');
@@ -23,7 +24,6 @@ function databasePath() {
   }
   return path.resolve(process.env.DATABASE_PATH || defaultDatabasePath);
 }
-
 
 function usePostgres() {
   return Boolean(process.env.DATABASE_URL);
@@ -49,6 +49,18 @@ async function ensurePostgres() {
   `;
   postgresReady = true;
   return sql;
+}
+
+async function isSqliteSupported() {
+  if (process.env.VERCEL && !process.env.DATABASE_URL) {
+    return false; // Skip SQLite on Vercel to avoid native C++ binary and disk write crashes
+  }
+  try {
+    if (!sqliteModule) sqliteModule = await import('node:sqlite');
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 async function getDatabase() {
@@ -108,6 +120,26 @@ async function ensureStore(name) {
 }
 
 export async function readStore(name) {
+  const store = storeName(name);
+  if (usePostgres()) {
+    const row = await ensureStore(name);
+    try {
+      const records = JSON.parse(row.records);
+      if (!Array.isArray(records)) throw new Error('Stored value is not an array.');
+      return records;
+    } catch (error) {
+      throw new Error(`Could not read ${name} from the data store: ${error.message}`);
+    }
+  }
+
+  const supported = await isSqliteSupported();
+  if (!supported) {
+    if (!memoryStore[store]) {
+      memoryStore[store] = await legacyRecords(store);
+    }
+    return memoryStore[store];
+  }
+
   const row = await ensureStore(name);
   try {
     const records = JSON.parse(row.records);
@@ -131,6 +163,12 @@ export async function writeStore(name, records) {
     return;
   }
 
+  const supported = await isSqliteSupported();
+  if (!supported) {
+    memoryStore[store] = records;
+    return;
+  }
+
   const db = await getDatabase();
   db.prepare(`
     INSERT INTO agent_stores (name, records, updated_at) VALUES (?, ?, ?)
@@ -145,6 +183,10 @@ export async function databaseHealth() {
       await sql`SELECT 1`;
       return { connected: true, engine: 'postgres' };
     }
+    const supported = await isSqliteSupported();
+    if (!supported) {
+      return { connected: true, engine: 'memory' };
+    }
     const db = await getDatabase();
     const check = db.prepare('PRAGMA quick_check').get();
     return { connected: check?.quick_check === 'ok', engine: 'sqlite', path: databasePath() };
@@ -154,3 +196,4 @@ export async function databaseHealth() {
 }
 
 export const id = (prefix) => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
