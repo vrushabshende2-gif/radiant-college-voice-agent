@@ -13,18 +13,21 @@ const useMemoryUploads = Boolean(process.env.VERCEL || useBlobStorage);
 let blobClient = null;
 if (!useMemoryUploads) fs.mkdirSync(uploadDirectory, { recursive: true });
 const allowedTypes = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
-const diskStorage = multer.diskStorage({
-  destination: uploadDirectory,
-  filename: (_req, file, callback) => callback(null, `${Date.now()}-${Math.random().toString(36).slice(2)}${path.extname(file.originalname).toLowerCase()}`)
-});
+const storage = useMemoryUploads
+  ? multer.memoryStorage()
+  : multer.diskStorage({
+      destination: uploadDirectory,
+      filename: (_req, file, callback) => callback(null, `${Date.now()}-${Math.random().toString(36).slice(2)}${path.extname(file.originalname).toLowerCase()}`)
+    });
 const upload = multer({
-  storage: useMemoryUploads ? multer.memoryStorage() : diskStorage,
+  storage,
   limits: { files: 6, fileSize: 8 * 1024 * 1024 },
   fileFilter: (_req, file, callback) => {
     if (!allowedTypes.has(file.mimetype)) return callback(new Error('Only PDF, JPG, PNG, and WEBP documents are accepted.'));
     return callback(null, true);
   }
 });
+
 
 function validDraft(application, token) {
   return Boolean(application && token && application.accessToken === token);
