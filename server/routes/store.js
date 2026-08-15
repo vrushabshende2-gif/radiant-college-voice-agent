@@ -18,8 +18,12 @@ function storeName(name) {
 }
 
 function databasePath() {
+  if (process.env.VERCEL) {
+    return '/tmp/voice-agent.sqlite';
+  }
   return path.resolve(process.env.DATABASE_PATH || defaultDatabasePath);
 }
+
 
 function usePostgres() {
   return Boolean(process.env.DATABASE_URL);
